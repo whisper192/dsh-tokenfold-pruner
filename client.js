@@ -7,7 +7,8 @@ window.__ModuleLoader__.load({
 
     function translate(ctx, key, fallback) {
       try {
-        const value = ctx.locale?.t?.(key)
+        const t = ctx.locale?.bind?.('dsh-tokenfold-pruner')
+        const value = t?.(key)
         return typeof value === 'string' && value !== key ? value : fallback
       } catch {
         return fallback
@@ -102,33 +103,36 @@ window.__ModuleLoader__.load({
         const localeCtx = { localeCtx: ctx }
         const right = ctx.get('sidebarRight')
 
-        ctx.inject(['sidebarRightTabs'], (c) => {
-          c.sidebarRightTabs.register({
-            id: ID,
-            kind: ID,
-            title: () => tr('tab.title', 'Tokenfold'),
-          })
-        })
+        const tabs = ctx.get('sidebarRightTabs')
+        if (tabs?.register) {
+          try {
+            tabs.register({
+              id: ID,
+              kind: ID,
+              title: () => tr('tab.title', 'Tokenfold'),
+            })
+          } catch (error) {
+            console.error('dsh-tokenfold-pruner: tab type registration failed', error)
+          }
+        }
 
-        ctx.slots.inject(ID + '-pane', () => ctx.slots.register({
-          name: 'sidebar.right.pane.tab',
-          key: ID,
-          locale: ID,
-        }, (props) => h(StatsPanel, { ...props, ...localeCtx })))
-
-        ctx.slots.inject(ID + '-title', () => ctx.slots.register({
-          name: 'sidebar.right.pane.tab.title',
-          key: ID,
-          locale: ID,
-        }, (props) => h(TabTitle, { ...props, ...localeCtx })))
-
-        ctx.slots.inject(ID + '-chip', () => ctx.slots.register({
-          name: 'conversation.input.overlay',
-          id: ID + '-chip',
-          order: 10,
-          locale: ID,
-          inject: () => ({ openTab: (kind) => right?.openTab?.(kind) }),
-        }, (props) => h(Chip, { ...props, ...localeCtx })))
+        const registrations = [
+          [ID + '-pane', 'sidebar.right.pane.tab', { key: ID, locale: ID },
+            (props) => h(StatsPanel, { ...props, ...localeCtx })],
+          [ID + '-title', 'sidebar.right.pane.tab.title', { key: ID, locale: ID },
+            (props) => h(TabTitle, { ...props, ...localeCtx })],
+          [ID + '-chip', 'conversation.input.overlay', {
+            id: ID + '-chip', order: 10, locale: ID,
+            inject: () => ({ openTab: (kind) => right?.openTab?.(kind) }),
+          }, (props) => h(Chip, { ...props, ...localeCtx })],
+        ]
+        for (const [injectId, name, options, component] of registrations) {
+          try {
+            ctx.slots.inject(injectId, () => ctx.slots.register({ name, ...options }, component))
+          } catch (error) {
+            console.error('dsh-tokenfold-pruner: slot registration failed', injectId, error)
+          }
+        }
       },
     }
   },
