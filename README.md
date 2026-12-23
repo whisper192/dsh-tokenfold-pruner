@@ -1,14 +1,22 @@
 # dsh-tokenfold-pruner
 
-把 [tokenfold](https://github.com/snchimata/tokenfold) 作为本地无损压缩引擎，嵌入 DeepSeek Harness 官方 `ctx.toolResultPruner` 服务。
+把 [tokenfold](https://github.com/snchimata/tokenfold) 作为本地无损压缩引擎，嵌入 DeepSeek Harness 官方 `ctx.toolResultPruner` 服务，并在模型窗口 **25%** 处主动启动预算控制与会话级压缩。
 
 配套官方基线：`@deepseek-ai/dsh-compaction-basic`（会话级上下文压缩）与 `@deepseek-ai/dsh-compaction-tool-result-pruner`（官方工具结果裁剪协议与默认预算）。本插件只替换工具结果这一层，不修改官方包。
 
 ## 为什么需要它
 
-官方 `toolResultPruner` 只对超长工具结果做 head/middle/tail 字符裁剪，丢失中间信息。tokenfold 针对日志与结构化 JSON 做本地、确定性、可精确解码的模板折叠，无损保留全部字段值。两者在数据形态上互补：结构化输出优先走 tokenfold，无法达标时回退官方裁剪。
+官方默认 `compaction-basic` 的 `thresholdRatio = 0.8`，1M 窗口下要到 800K 才触发；600K 的会话一路涨上去既不触发会话压缩，也不触发工具结果裁剪。本插件做两件事：
 
-`ctx.toolResultPruner` 在 DSH 中不是注册表，而是单一 Cordis Service，且 `dsh-compaction-basic` 同步调用 `pruneSession()`。本插件提供同名服务，并完整复刻官方的 replay-safe 事件协议（`compaction/prune` shadow-price + `tool/result` replace）。
+1. 把三个 preset 中 `compaction-basic` 的触发线前移到 `thresholdRatio = 0.25`（`headroomTokens = 8192`，`retainRatio = 0.12`），达到 25% 窗口即做会话级摘要压缩；
+2. 在 `agent/pre-step` 上用 `tokenMeter` 主动测量，达到预算即调用 tokenfold 无损折叠超过 `thresholdChars`（4096 码点）的工具结果，无法达标则回退官方 head/middle/tail 裁剪。
+
+`ctx.toolResultPruner` 在 DSH 中是单一 Cordis Service，且 `dsh-compaction-basic` 同步调用 `pruneSession()`。本插件提供同名服务，并完整复刻官方 replay-safe 事件协议（`compaction/prune` shadow-price + `tool/result` replace）。
+
+## 界面
+
+- 对话输入栏上方出现 **Tokenfold** 状态框，显示已影射 token 与当前上下文占比；点击打开右侧栏 **Tokenfold** Tab。
+- 右侧 Tab 显示当前上下文、模型窗口、压缩触发次数、工具结果替换次数、影射 token 合计等，数据来自会话投影 `tokenfoldStats`。
 
 ## 安装
 
@@ -18,15 +26,7 @@
 dsh plugin --profile <name> add dsh-tokenfold-pruner
 ```
 
-安装后 `npm install` 会拉取固定版本 `tokenfold@0.7.0`（Node.js 22+）。插件行 `dsh-tokenfold-pruner` 启用后，patch 会关闭顶层 `tool-result-pruner` 行，并替换 `preset-standard` / `preset-ptc` / `preset-cordis` 中隔离 `compaction` 组里的官方 pruner 行。
-
-## 工作方式
-
-1. 超过 `thresholdChars`（默认 8192 Unicode 码点）的工具结果文本进入 `pruneContent()`。
-2. 每个文本块经 `spawnSync` 调用本地 `tokenfold compress --fidelity lossless --preset balanced --quiet`；JSON 自动识别为 `--format json`，其余为 `--format text`。
-3. 仅当输出严格更短且总文本落入 `thresholdChars` 时接受；非文本块顺序保持不变。
-4. 若 tokenfold 无法把结果压到阈值以内，回退到与官方一致的 head/middle/tail 裁剪，避免压缩流程卡住。
-5. `pruneSession()` 对每个被替换节点追加 `compaction/prune`（使用 `ctx.tokenMeter.estimateMessage` 定价）和 `tool/result` 替换事件（`surfaceOp.replace` + `sourceEventSeqs`）。
+安装后 `npm install` 会拉取固定版本 `tokenfold@0.7.0` 与 `zod@4.6.6`（Node.js 22+）。插件行 `dsh-tokenfold-pruner` 启用后，patch 会关闭顶层 `tool-result-pruner` 行、替换三个 preset 隔离组中的官方 pruner 行，并前移 `compaction-basic` 阈值。
 
 ## 配置
 
@@ -35,20 +35,15 @@ dsh plugin --profile <name> add dsh-tokenfold-pruner
 ```yaml
 - id: dsh-tokenfold-pruner
   config:
-    thresholdChars: 8192
-    headChars: 4096
-    tailChars: 1024
-    minChars: 1024
-    maxInputChars: 1048576
+    budgetEnabled: true       # 主动预算监听
+    budgetRatio: 0.25         # 窗口 25% 触发
+    thresholdChars: 4096      # 单条工具结果超过此码点才折叠
     preset: balanced          # conservative | balanced | aggressive
-    timeoutMs: 4000
-    maxOutputBytes: 4194304
-    foldedRepresentation: false
-    fallbackToHeadTail: true
-    verifyDecode: false       # 每次额外调用 tokenfold decode 逐字节校验
-    cliPath: ''               # 自定义 CLI 路径，默认使用插件自带 bin
-    logStats: false
+    fallbackToHeadTail: true  # 无法达标时回退官方裁剪
+    logStats: true
 ```
+
+会话级摘要压缩的参数在 preset 的 `compaction` 组内 `compaction-basic` 行：`thresholdRatio: 0.25`、`headroomTokens: 8192`、`retainRatio: 0.12`、`auto: true`。
 
 ## 测试
 
@@ -63,7 +58,8 @@ node test/adapter.test.mjs
 
 - 收益取决于数据形态：重复日志和结构化 JSON 压缩明显，散文与独特堆栈可能无下降。
 - 默认仅无损，不启用可逆裁剪、本地 retrieval store 或 Select v3 本地模型。
-- 回滚：禁用 `dsh-tokenfold-pruner` 行，重新启用 `tool-result-pruner` 行及三个预设中对应的官方 pruner 行，或从 profile 移除本 bundle。
+- 会话级摘要由 `compaction-basic` 执行，属于有损语义压缩；两者配合才能把长会话稳定控制在 25% 窗口以内。
+- 回滚：禁用 `dsh-tokenfold-pruner` 行，重新启用 `tool-result-pruner` 行及三个预设中对应的官方 pruner 与 `compaction-basic` 默认配置，或从 profile 移除本 bundle。
 
 ## 许可
 

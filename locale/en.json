@@ -1,7 +1,22 @@
 {
   "meta": {
     "title": "Tokenfold pruner",
-    "description": "Replaces the official ctx.toolResultPruner with local lossless tokenfold compression over-budget tool results, keeping replay-safe surface rewriting and a head/middle/tail fallback.",
+    "description": "Replaces the official ctx.toolResultPruner with local lossless tokenfold compression at 25% of the model context window, with a composer status chip and a right-sidebar statistics tab.",
     "detail": "docs/DETAIL.md"
+  },
+  "client": {
+    "chip.label": "Tokenfold",
+    "chip.title": "Open Tokenfold compression statistics",
+    "tab.title": "Tokenfold",
+    "tab.description": "Inspect local lossless tool-result compression and session budget status.",
+    "panel.title": "Tokenfold tool-result pruning",
+    "panel.description": "Lossless tool-result folding and session-level summarization start when context pressure reaches 25% of the model window.",
+    "panel.tokens": "Current context",
+    "panel.window": "Model window",
+    "panel.prunes": "Compaction triggers",
+    "panel.replacements": "Tool-result replacements",
+    "panel.shadowed": "Shadowed tokens total",
+    "panel.charsAfter": "Replacement chars total",
+    "panel.lastSeq": "Last event seq"
   }
 }

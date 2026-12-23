@@ -1,7 +1,22 @@
 {
   "meta": {
     "title": "Tokenfold 工具结果压缩",
-    "description": "用本地无损 tokenfold 引擎替换官方 ctx.toolResultPruner，压缩超阈值工具结果，保留 replay-safe 会话改写与头中尾兜底裁剪。",
+    "description": "用本地无损 tokenfold 引擎替换官方 ctx.toolResultPruner，在上下文达到模型窗口 25% 时主动折叠工具结果并配合官方会话级摘要压缩，提供输入栏状态框与右侧统计面板。",
     "detail": "docs/DETAIL.md"
+  },
+  "client": {
+    "chip.label": "Tokenfold",
+    "chip.title": "打开 Tokenfold 压缩统计面板",
+    "tab.title": "Tokenfold",
+    "tab.description": "查看本地无损工具结果压缩与会话预算状态。",
+    "panel.title": "Tokenfold 工具结果压缩",
+    "panel.description": "会话压力达到窗口 25% 时启动无损工具结果折叠与会话级摘要压缩。",
+    "panel.tokens": "当前上下文",
+    "panel.window": "模型窗口",
+    "panel.prunes": "压缩触发次数",
+    "panel.replacements": "工具结果替换次数",
+    "panel.shadowed": "影射 token 合计",
+    "panel.charsAfter": "替换后字符合计",
+    "panel.lastSeq": "最后事件 seq"
   }
 }

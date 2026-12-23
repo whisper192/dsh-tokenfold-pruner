@@ -22,8 +22,8 @@ export const PRUNE_MARKER = '\n\n[... tool result middle pruned ...]\n\n'
 
 export const DEFAULTS = Object.freeze({
   enabled: true,
-  thresholdChars: 8192,
-  headChars: 4096,
+  thresholdChars: 4096,
+  headChars: 2048,
   tailChars: 1024,
   minChars: 1024,
   maxInputChars: 1048576,
@@ -35,6 +35,11 @@ export const DEFAULTS = Object.freeze({
   verifyDecode: false,
   cliPath: '',
   logStats: false,
+  budgetEnabled: true,
+  budgetWatch: true,
+  budgetRatio: 0.25,
+  budgetTokens: 0,
+  budgetFallbackTokens: 250000,
 })
 
 const ALLOWED_PRESETS = new Set(['conservative', 'balanced', 'aggressive'])
@@ -167,7 +172,17 @@ export class TokenfoldPruner {
     this.ctx = ctx
     this.config = Object.freeze({ ...DEFAULTS, ...config })
     this.cli = resolveCli(this.config)
-    this.stats = { tokenfoldApplied: 0, fallbackApplied: 0, skipped: 0, charsSaved: 0 }
+    this.stats = {
+      tokenfoldApplied: 0,
+      fallbackApplied: 0,
+      skipped: 0,
+      charsSaved: 0,
+      pruneCalls: 0,
+      budgetHits: 0,
+      lastTokens: 0,
+      lastBudget: 0,
+      lastPrunedAt: 0,
+    }
     const emitted = this.config.headChars + codePointLength(PRUNE_MARKER) + this.config.tailChars
     if (emitted > this.config.thresholdChars) {
       throw new Error(
@@ -212,6 +227,7 @@ export class TokenfoldPruner {
   }
 
   pruneSession(session) {
+    this.stats.pruneCalls += 1
     const candidates = []
     for (const seq of [...session.surface.nodes]) {
       const event = session.eventAt(seq)
@@ -247,6 +263,9 @@ export class TokenfoldPruner {
         charsAfter,
       })
       charsRemoved += charsBefore - charsAfter
+    }
+    if (pruned.length > 0) {
+      this.stats.lastPrunedAt = Date.now()
     }
     if (this.config.logStats && pruned.length > 0) {
       this.ctx.logger.info(

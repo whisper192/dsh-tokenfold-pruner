@@ -7,6 +7,12 @@
     - id: dsh-tokenfold-pruner
       name: dsh-tokenfold-pruner
       config:
+        budgetEnabled: true
+        budgetWatch: true
+        budgetRatio: 0.25
+        thresholdChars: 4096
+        headChars: 2048
+        tailChars: 1024
         logStats: true
 - id: tool-result-pruner
   disabled: true
@@ -89,10 +95,21 @@
             config:
               - id: compaction-basic
                 name: '@deepseek-ai/dsh-compaction-basic'
+                config:
+                  thresholdRatio: 0.25
+                  headroomTokens: 8192
+                  retainRatio: 0.12
+                  auto: true
               - id: command-compact
                 name: '@deepseek-ai/dsh-command-compact'
               - id: tokenfold-pruner
                 name: dsh-tokenfold-pruner
+                config:
+                  budgetWatch: false
+                  thresholdChars: 4096
+                  headChars: 2048
+                  tailChars: 1024
+                  logStats: true
           - id: delegation
             name: cordis:group
             group: true
@@ -223,10 +240,21 @@
             config:
               - id: compaction-basic
                 name: '@deepseek-ai/dsh-compaction-basic'
+                config:
+                  thresholdRatio: 0.25
+                  headroomTokens: 8192
+                  retainRatio: 0.12
+                  auto: true
               - id: command-compact
                 name: '@deepseek-ai/dsh-command-compact'
               - id: tokenfold-pruner
                 name: dsh-tokenfold-pruner
+                config:
+                  budgetWatch: false
+                  thresholdChars: 4096
+                  headChars: 2048
+                  tailChars: 1024
+                  logStats: true
           - id: delegation
             name: cordis:group
             group: true
@@ -355,10 +383,21 @@
             config:
               - id: compaction-basic
                 name: '@deepseek-ai/dsh-compaction-basic'
+                config:
+                  thresholdRatio: 0.25
+                  headroomTokens: 8192
+                  retainRatio: 0.12
+                  auto: true
               - id: command-compact
                 name: '@deepseek-ai/dsh-command-compact'
               - id: tokenfold-pruner
                 name: dsh-tokenfold-pruner
+                config:
+                  budgetWatch: false
+                  thresholdChars: 4096
+                  headChars: 2048
+                  tailChars: 1024
+                  logStats: true
           - id: delegation
             name: cordis:group
             group: true
