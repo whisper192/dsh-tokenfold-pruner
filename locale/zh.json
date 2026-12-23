@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Tokenfold 工具结果压缩",
+    "description": "用本地无损 tokenfold 引擎替换官方 ctx.toolResultPruner，压缩超阈值工具结果，保留 replay-safe 会话改写与头中尾兜底裁剪。",
+    "detail": "docs/DETAIL.md"
+  }
+}

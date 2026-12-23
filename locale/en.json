@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Tokenfold pruner",
+    "description": "Replaces the official ctx.toolResultPruner with local lossless tokenfold compression over-budget tool results, keeping replay-safe surface rewriting and a head/middle/tail fallback.",
+    "detail": "docs/DETAIL.md"
+  }
+}
